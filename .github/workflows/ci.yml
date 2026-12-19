@@ -35,6 +35,11 @@ jobs:
         if: matrix.python == '3.13'
         run: |
           python -m pip install ruff==0.17.8 uv==0.11.28
-          ruff check tiny_gpuq tests
-          ruff format --check tiny_gpuq tests
+          ruff check tiny_gpuq tests examples
+          ruff format --check tiny_gpuq tests examples
           PYTHON="$(command -v python)" ./scripts/smoke.sh
+      - name: Run both offline quickstarts
+        if: matrix.python == '3.13'
+        run: |
+          python3 examples/quickstart.py --local
+          python3 examples/quickstart.py --local --sweep

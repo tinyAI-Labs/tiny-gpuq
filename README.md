@@ -2,19 +2,31 @@
 
 Queue Python jobs on a workstation over SSH. Submit a committed revision, disconnect your laptop, then check progress and fetch the results when you reconnect.
 
-The runner executes one job at a time in name order. It stores job descriptions, logs and results on the workstation. The CLI and runner use only the Python standard library. Training dependencies live in a separate environment on the host.
+## Quickstart
 
-**Development preview.** Install from a checkout. Use a fresh queue root. Older queue formats and in-place upgrades are untested.
+Train a tiny neural network on noisy digits. **Pure Python 3.12+, no package install, no downloads, no GPU required.**
 
-[Quickstart](#submit-a-job) · [Batch jobs](#queue-batches) · [Operations guide](docs/operations.md) · [Development](#development)
+```sh
+git clone https://github.com/tinyAI-Labs/tiny-gpuq.git
+cd tiny-gpuq
+python3 examples/quickstart.py --local
+```
+
+Prefer a remote machine? Replace `workstation` with your SSH alias or `user@host`.
+
+```sh
+python3 examples/quickstart.py --host workstation
+```
+
+The demo sets up its own queue, prints each command, trains for ten epochs, shows a prediction and fetches the model into `back/`. Then it stops its runner.
+
+Try three learning rates with `--sweep`. [SSH setup and example details](examples/README.md) · [Operations guide](docs/operations.md)
 
 ## Install from a checkout
 
 Use Python 3.12+ on both machines. The client needs Git, SSH and tar. The host needs Bash, tar, Python with venv support, and standard Unix utilities including GNU `timeout`. GPU monitoring uses `nvidia-smi` when available.
 
 ```sh
-git clone https://github.com/tinyAI-Labs/tiny-gpuq.git
-cd tiny-gpuq
 python3 -m venv ~/.venvs/tiny-gpuq
 ~/.venvs/tiny-gpuq/bin/python -m pip install .
 export PATH="$HOME/.venvs/tiny-gpuq/bin:$PATH"
@@ -38,7 +50,7 @@ Switch to a Git repository containing at least one commit. The first example nee
 gpuq run --name 01_check --follow -c 'print("hello from the queue")'
 ```
 
-The runner checks for new work every 60 seconds by default. Give each submission a unique name, or omit `--name` to generate one.
+The runner checks for new work every 60 seconds by default. To change it, set `poll_s` (1–3600 seconds) in the host JSON before starting the runner. Give each submission a unique name, or omit `--name` to generate one.
 
 For a project with a committed requirements file and training script, install dependencies on the host, then submit the job. Here `train.py` accepts an output directory via `--out`.
 
@@ -93,7 +105,7 @@ Use one trusted account per queue. Jobs execute arbitrary code with that account
 uv venv --python 3.13
 uv pip install -e '.[test]' ruff
 .venv/bin/python -m pytest -q
-.venv/bin/ruff check tiny_gpuq tests
+.venv/bin/ruff check tiny_gpuq tests examples
 ./scripts/smoke.sh
 ```
 

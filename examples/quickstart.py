@@ -17,6 +17,8 @@ parser.add_argument("--sweep", action="store_true", help="compare three learning
 args = parser.parse_args()
 
 os.chdir(Path(__file__).resolve().parents[1])
+if subprocess.run(["git", "diff", "--quiet", "HEAD"]).returncode:
+  sys.exit("Start from a clean Git checkout. Jobs run the committed version.")
 # Use a fresh queue even if the user already has a runner on this machine.
 demo = Path("back") / f"digits-{secrets.token_hex(4)}"
 demo.mkdir(parents=True)
@@ -38,13 +40,17 @@ try:
   if args.sweep:
     gpuq("batch", "--mem", "0", "examples/sweep.json")
     gpuq("watch", "04_compare", "--follow", "--interval", "5", "--timeout", "300")
-    gpuq("logs", "04_compare")
+    gpuq("logs", "01_baseline")
   else:
     gpuq("run", "--mem", "0", "--name", "digits", "examples/digits.py", "--out", "runs/digits.json")
     gpuq("wait", "digits", "--timeout", "180")
     gpuq("logs", "digits")
   gpuq("fetch", "runs", str(demo))
-  print(f"Results saved in {demo}/runs", flush=True)
   gpuq("runner", "stop")
+  if args.sweep:
+    if not (demo / "runs/ranking.json").exists():
+      sys.exit("Baseline missed the 75% gate. Remaining jobs were skipped.")
+    gpuq("logs", "04_compare")
+  print(f"Results saved in {demo}/runs")
 except (KeyboardInterrupt, subprocess.CalledProcessError):
   sys.exit(f"Check the connection and queue with python3 -m tiny_gpuq status --host {config}")
