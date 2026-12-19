@@ -22,4 +22,6 @@ python3 examples/quickstart.py --host workstation --sweep
 
 [The model](digits.py) learns shifted, noisy 8×8 images of seven-segment digits. Each epoch saves weights and validation metrics to one JSON checkpoint and reports progress to the queue. Accuracy is measured on 300 synthetic examples. The demo uses the CPU.
 
+**How it learns.** During training, the generator tells the network the digit and its position. It learns one pattern per digit at each of eight positions from 1,200 fresh noisy images per epoch. At prediction time it sees only the pixels. It compares them with all 80 learned patterns and combines the scores for each digit. Each pixel has a 6% chance of flipping, so two digits can produce the same image.
+
 If interrupted, use the printed `export GPUQ_HOST=...` line from the checkout. Run `python3 -m tiny_gpuq status` to inspect the queue. Once the jobs finish, run `python3 -m tiny_gpuq fetch runs back/recovered` and `python3 -m tiny_gpuq runner stop`. Completed demo directories remain available for inspection.

@@ -6,11 +6,11 @@
   {
     "name": "02_slow",
     "when": "runs/baseline.json",
-    "argv": ["examples/digits.py", "--rate", "0.003", "--out", "runs/slow.json"]
+    "argv": ["examples/digits.py", "--rate", "0.005", "--out", "runs/slow.json"]
   },
   {
     "name": "03_fast",
-    "argv": ["examples/digits.py", "--rate", "0.12", "--out", "runs/fast.json"]
+    "argv": ["examples/digits.py", "--rate", "0.35", "--out", "runs/fast.json"]
   },
   {
     "name": "04_compare",
