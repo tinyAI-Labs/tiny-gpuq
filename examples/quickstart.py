@@ -22,9 +22,9 @@ demo = Path("back") / f"digits-{secrets.token_hex(4)}"
 demo.mkdir(parents=True)
 root = f"~/.local/share/tiny-gpuq-examples/{demo.name}" if args.host else str(demo.resolve() / "host")
 config = demo / "host.json"
-config.write_text(json.dumps({"ssh": args.host, "root": root, "floor_gib": 0}))
+config.write_text(json.dumps({"ssh": args.host, "root": root, "floor_gib": 0, "poll_s": 1}))
 os.environ["GPUQ_HOST"] = str(config.resolve())
-os.environ["GPUQ_POLL"] = "1"  # local runner only
+os.environ["GPUQ_POLL"] = "1"  # client waits on a local queue
 print(f"Target {args.host or 'local'}   Queue {root}\nexport GPUQ_HOST={config}", flush=True)
 
 

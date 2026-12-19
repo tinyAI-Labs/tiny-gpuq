@@ -119,3 +119,23 @@ def test_gpuq_flags_written_with_an_equals_sign_stay_gpuq_s() -> None:
 
 def test_fetch_model_downloads_through_the_stable_api() -> None:
   assert "snapshot_download" in " ".join(RECIPES["fetch-model"].module)
+
+
+@pytest.mark.parametrize("poll", [0, -1, True, "2", 0.1])
+def test_host_rejects_bad_poll_interval(tmp_path, poll):
+  import json
+
+  settings = tmp_path / "host.json"
+  settings.write_text(json.dumps({"ssh": None, "poll_s": poll}))
+  with pytest.raises(SystemExit, match="poll_s"):
+    gpuq_main.Host(str(settings), False)
+
+
+def test_runner_poll_override_is_opt_in(tmp_path, capsys):
+  settings = tmp_path / "host.json"
+  settings.write_text('{"ssh":"box"}')
+  gpuq_main.main(["runner", "start", "--print", "--host", str(settings)])
+  assert "GPUQ_POLL=" not in capsys.readouterr().out
+  settings.write_text('{"ssh":"box","poll_s":1}')
+  gpuq_main.main(["runner", "start", "--print", "--host", str(settings)])
+  assert "GPUQ_POLL=1 nohup" in capsys.readouterr().out

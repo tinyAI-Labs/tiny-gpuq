@@ -114,6 +114,8 @@ class Host:
     if explicit and "ssh" not in settings:
       raise SystemExit("gpuq: host JSON needs ssh (an alias, or null for local execution)")
     self.config: dict[str, Any] = DEFAULTS | {"ssh": name} | settings
+    if "poll_s" in settings and (type(settings["poll_s"]) is not int or not 1 <= settings["poll_s"] <= 3600):
+      raise SystemExit("gpuq: poll_s must be an integer from 1 to 3600 seconds")
     alias = self.config["ssh"]
     if alias is not None and (not isinstance(alias, str) or not alias or alias.startswith("-") or any(c.isspace() for c in alias)):
       raise SystemExit("gpuq: ssh must be an alias or null for local execution")
@@ -481,11 +483,12 @@ while [ -e pending/{name}.json ] || [ -e running/{name}.json ]; do {show}; sleep
 
 def runner(host: Host, action: str) -> None:
   if action == "start":
+    poll = f"GPUQ_POLL={host.config['poll_s']} " if "poll_s" in host.config else ""
     script = [
       f"mkdir -p {' '.join(f'{host.q}/{d}' for d in QUEUE)} && cd {host.q} || exit 1",
       f"if {UP}; then echo runner already running, pid $pid; exit 0; fi",
       put("runner.py"),
-      f"(nohup python3 runner.py {quote(host.root)} {host.config['floor_gib']} >> runner.log 2>&1 < /dev/null &)",
+      f"({poll}nohup python3 runner.py {quote(host.root)} {host.config['floor_gib']} >> runner.log 2>&1 < /dev/null &)",
       f"for i in $(seq 20); do {UP} && break; sleep 0.5; done; {UP} && echo runner started, pid $pid",
     ]
     contract = f"mkdir -p {host.q} && cd {host.q} && {put('contract.py')}"  # the runner imports it; a running one has it loaded
