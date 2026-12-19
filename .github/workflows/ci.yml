@@ -1,0 +1,45 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.12", "3.13", "3.14", "3.15"]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install test dependencies
+        run: python -m pip install '.[test]'
+      - name: Run unit and isolated queue tests
+        run: python -m pytest -q
+      - name: Check style and test the installed wheel
+        if: matrix.python == '3.13'
+        run: |
+          python -m pip install ruff==0.17.8 uv==0.11.28
+          ruff check tiny_gpuq tests examples
+          ruff format --check tiny_gpuq tests examples
+          PYTHON="$(command -v python)" ./scripts/smoke.sh
+      - name: Run both offline quickstarts
+        if: matrix.python == '3.13'
+        run: |
+          python3 examples/quickstart.py --local
+          python3 examples/quickstart.py --local --sweep

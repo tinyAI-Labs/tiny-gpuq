@@ -1,0 +1,19 @@
+[
+  {
+    "name": "01_baseline",
+    "argv": ["examples/digits.py", "--rate", "0.03", "--out", "runs/baseline.json"]
+  },
+  {
+    "name": "02_slow",
+    "when": "runs/baseline.json",
+    "argv": ["examples/digits.py", "--rate", "0.005", "--out", "runs/slow.json"]
+  },
+  {
+    "name": "03_fast",
+    "argv": ["examples/digits.py", "--rate", "0.35", "--out", "runs/fast.json"]
+  },
+  {
+    "name": "04_compare",
+    "argv": ["examples/compare.py", "runs/baseline.json", "runs/slow.json", "runs/fast.json", "--out", "runs/ranking.json"]
+  }
+]
