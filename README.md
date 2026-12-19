@@ -1,1 +1,108 @@
 # tiny-gpuq
+
+Queue Python jobs on a workstation over SSH. Submit a committed revision, disconnect your laptop, then check progress and fetch the results when you reconnect.
+
+The runner executes one job at a time in name order. It stores job descriptions, logs and results on the workstation. The CLI and runner use only the Python standard library. Training dependencies live in a separate environment on the host.
+
+**Development preview.** Install from a checkout. Use a fresh queue root. Older queue formats and in-place upgrades are untested.
+
+[Quickstart](#submit-a-job) · [Batch jobs](#queue-batches) · [Operations guide](docs/operations.md) · [Development](#development)
+
+## Install from a checkout
+
+Use Python 3.12+ on both machines. The client needs Git, SSH and tar. The host needs Bash, tar, Python with venv support, and standard Unix utilities including GNU `timeout`. GPU monitoring uses `nvidia-smi` when available.
+
+```sh
+git clone https://github.com/tinyAI-Labs/tiny-gpuq.git
+cd tiny-gpuq
+python3 -m venv ~/.venvs/tiny-gpuq
+~/.venvs/tiny-gpuq/bin/python -m pip install .
+export PATH="$HOME/.venvs/tiny-gpuq/bin:$PATH"
+gpuq --help
+```
+
+The distribution is `tiny-gpuq`. Run it as `gpuq` or `python -m tiny_gpuq`. If another program already provides `gpuq`, use the module command in this environment.
+
+## Submit a job
+
+Choose a trusted SSH alias that accepts noninteractive connections. Setup creates the queue under `~/.local/share/tiny-gpuq` on that host, prepares a virtual environment and starts the runner.
+
+```sh
+export GPUQ_HOST=workstation
+gpuq setup
+```
+
+Switch to a Git repository containing at least one commit. The first example needs no training dependencies or GPU.
+
+```sh
+gpuq run --name 01_check --follow -c 'print("hello from the queue")'
+```
+
+The runner checks for new work every 60 seconds by default. Give each submission a unique name, or omit `--name` to generate one.
+
+For a project with a committed requirements file and training script, install dependencies on the host, then submit the job. Here `train.py` accepts an output directory via `--out`.
+
+```sh
+gpuq pip --follow install -r requirements.txt
+gpuq run --name 02_train --mem 8 --timeout 7200 train.py --out runs/experiment
+gpuq watch 02_train --json
+gpuq logs 02_train
+gpuq wait 02_train && gpuq fetch runs/experiment
+```
+
+- Place queue options before the script or module. `submit` is an alias for `run`.
+- By default the CLI archives the current project's HEAD and refuses tracked edits. Use `--commit REF` to choose another revision. Untracked files are excluded. The host caches each archive under its full Git commit ID.
+- Jobs start at the repository root. Arguments under `data/`, `uploads/` and `runs/` resolve against the host root. Use `--out`, `--output` or `--output-dir` to declare a fresh output under `runs/`. The `--follow` option retrieves declared results under `./back/`.
+- On Linux, `--mem 8` waits for 8 GiB of available system memory above the configured floor. It does not reserve GPU memory or enforce a runtime limit.
+- To publish progress, call `from tiny_gpuq.progress import report` and then `report(step, total)` in your job. Setup stages the helper on the host.
+
+## Queue batches
+
+Save a JSON array as `plan.json`. Names must increase in lexical order. This example runs training only if the check writes a JSON object with `"passed": true`.
+
+```json
+[
+  {"name": "10_check", "argv": ["check.py", "--out", "runs/check.json"]},
+  {"name": "20_train", "when": "runs/check.json", "argv": ["train.py", "--out", "runs/model"]}
+]
+```
+
+```sh
+gpuq batch --dry-run plan.json
+gpuq batch plan.json
+gpuq watch --follow
+```
+
+A false gate skips that job and its downstream jobs. A failed job halts the queue. Inspect `gpuq status` and `gpuq logs NAME` before using `gpuq resume`. Checkpoint-aware jobs also support `gpuq recover NAME --dry-run`.
+
+## Host settings and trust
+
+Use `--host` on a subcommand to override `GPUQ_HOST`. A host can be an SSH alias, an alias configured under `~/.config/tiny-gpuq/hosts/ALIAS.json`, or a path to a JSON file. If no host is specified, the CLI selects the sole configured host, if there is one.
+
+```json
+{"ssh": "workstation", "root": "~/.local/share/tiny-gpuq", "floor_gib": 4}
+```
+
+Set `"ssh": null` for local execution. Use an absolute, dedicated root for a local test.
+
+Use one trusted account per queue. Jobs execute arbitrary code with that account's privileges and share its queue secrets, environment and files. Only submit repositories you trust. Keep credentials out of Git, job arguments and `--env`, which can be logged. Use `gpuq secret --help` for host-managed values.
+
+## Development
+
+```sh
+uv venv --python 3.13
+uv pip install -e '.[test]' ruff
+.venv/bin/python -m pytest -q
+.venv/bin/ruff check tiny_gpuq tests
+./scripts/smoke.sh
+```
+
+The smoke test builds a wheel, installs it in a temporary environment and runs a separate Git project's job on a disposable local queue. For a trusted SSH workstation, run `./scripts/smoke.sh --host workstation`. It creates a new scratch directory under `/tmp`, starts a separate runner, checks the commit, progress and fetched output, then stops the runner and removes the scratch directory.
+
+## Contributing
+
+See the [contribution guide](CONTRIBUTING.md) and [code of conduct](CODE_OF_CONDUCT.md). Report potential vulnerabilities through the [security policy](SECURITY.md). Maintainers can follow the [release checklist](docs/release.md).
+
+## License
+
+Licensed under the [Apache License, Version 2.0](LICENSE).

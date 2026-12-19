@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools>=77.0.3"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tiny-gpuq"
+version = "0.1.0.dev0"
+description = "Queue Git-pinned Python jobs on a workstation over SSH"
+requires-python = ">=3.12"
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+dependencies = []
+classifiers = ["Private :: Do Not Upload"]
+
+[project.scripts]
+gpuq = "tiny_gpuq.__main__:main"
+
+[project.optional-dependencies]
+test = ["pytest>=8"]
+
+[tool.setuptools]
+packages = ["tiny_gpuq"]
+
+[tool.ruff]
+line-length = 145
+indent-width = 2
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I"]
+
+[project.urls]
+Repository = "https://github.com/tinyAI-Labs/tiny-gpuq"
+Issues = "https://github.com/tinyAI-Labs/tiny-gpuq/issues"
