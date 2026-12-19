@@ -2,7 +2,7 @@
 
 Queue Python jobs on a workstation over SSH. Submit a committed revision, disconnect your laptop, then check progress and fetch the results when you reconnect.
 
-[Try it locally](#quickstart) · [Connect a workstation](docs/hosts.md) · [Copy the demo commands](examples/README.md#inside-the-recording)
+[Try it locally](#quickstart) · [Connect a workstation](docs/hosts.md) · [Copy the demo commands](examples/README.md#inside-the-recording) · [Connect an AI assistant](docs/mcp.md)
 
 ![Terminal recording of gpuq queuing three training jobs over SSH, comparing validation accuracy and fetching the results. The best run scored 94.3% on synthetic digits.](docs/assets/sweep.gif)
 
@@ -44,6 +44,8 @@ gpuq --help
 ```
 
 The distribution is `tiny-gpuq`. Run it as `gpuq` or `python -m tiny_gpuq`. If another program already provides `gpuq`, use `~/.venvs/tiny-gpuq/bin/python -m tiny_gpuq`.
+
+The CLI and remote runner have no third-party Python dependencies. [Optional MCP support](docs/mcp.md) lets an assistant check progress, read log tails and compare results. It starts read-only.
 
 ## Add a host
 
@@ -127,6 +129,8 @@ uv pip install -e '.[test]' ruff
 .venv/bin/ruff check tiny_gpuq tests examples
 ./scripts/smoke.sh
 ```
+
+To include the MCP tests, install with `uv pip install -e '.[test,mcp]'`. They connect a real client over stdio to a temporary local queue.
 
 The smoke test builds a wheel, installs it in a temporary environment and runs a separate Git project's job on a disposable local queue. For a trusted SSH workstation, run `./scripts/smoke.sh --host workstation`. It creates a new scratch directory under `/tmp`, starts a separate runner, checks the commit, progress and fetched output, then stops the runner and removes the scratch directory.
 

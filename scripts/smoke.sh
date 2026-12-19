@@ -57,6 +57,10 @@ with zipfile.ZipFile(wheel) as archive:
 PY
 export PATH="$tmp/client/bin:$PATH"
 cd "$tmp"
+# A plain wheel requires no SDK. Only the optional subcommand should ask for it.
+if gpuq mcp --host "$GPUQ_HOST" </dev/null >mcp.out 2>mcp.err; then exit 1; fi
+test ! -s mcp.out
+grep -Fq '.[mcp]' mcp.err
 if [[ -n $alias_name ]]; then
   remote_root=$(remote 'mktemp -d /tmp/tiny-gpuq-smoke.XXXXXXXXXX')
   [[ $remote_root =~ ^/tmp/tiny-gpuq-smoke\.[A-Za-z0-9]{10}$ ]] || exit 1

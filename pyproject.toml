@@ -17,6 +17,7 @@ classifiers = ["Private :: Do Not Upload"]
 gpuq = "tiny_gpuq.__main__:main"
 
 [project.optional-dependencies]
+mcp = ["mcp>=2.4,<3"]
 test = ["pytest>=8"]
 
 [tool.setuptools]

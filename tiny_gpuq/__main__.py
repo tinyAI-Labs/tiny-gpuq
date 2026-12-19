@@ -102,6 +102,8 @@ class TransportError(SystemExit):
 
 
 class Host:
+  quiet = False  # reserve stdout for a protocol client
+
   def __init__(self, name: str, show: bool) -> None:
     explicit = name.endswith(".json")
     file = Path(name) if explicit else hosts() / f"{checked(name)}.json"
@@ -153,6 +155,8 @@ class Host:
     argv = ["ssh", *SSH, *(["-t"] if tty else []), where, "bash -c " + shlex.quote(script)] if self.config["ssh"] else ["bash", "-c", script]
     # Never let a noninteractive SSH probe drain the caller’s input stream.
     feed: dict[str, Any] = {"input": stdin} if isinstance(stdin, bytes) else {"stdin": stdin if tty or stdin is not None else subprocess.DEVNULL}
+    if self.quiet and stdout is None:
+      stdout = subprocess.DEVNULL
     result = subprocess.run(argv, **feed, stdout=subprocess.PIPE if capture else stdout)
     if result.returncode == 255 and self.config["ssh"]:
       raise TransportError(f"gpuq: ssh to {where} failed (exit 255): the connection or login failed, not the command")
@@ -296,7 +300,8 @@ def queue(host: Host, job: Job) -> None:
   name, sha = job.name, job.commit
   script = f"cd {host.q} || exit 1\n{claim(name, job.after)}\n{put(f'pending/{name}.json')}\n{note(f'SUBMIT {name} commit={sha}')}"
   host.run(script, job.to_json().encode(), what="submit")
-  print(f"queued {name} at {sha}")
+  if not host.quiet:
+    print(f"queued {name} at {sha}")
 
 
 def delete(host: Host, args: argparse.Namespace) -> None:
@@ -503,6 +508,14 @@ def runner(host: Host, action: str) -> None:
     host.run(f"cd {host.q} && {RUNNER}\ntail -n 5 runner.log 2>/dev/null; true", what="runner status")
 
 
+def probe(host: Host, script: str, *args: str) -> dict[str, Any]:
+  command = f"cd {host.q} && python3 -I - {shlex.join(args)}"
+  raw = host.run(command, (HERE / script).read_bytes(), capture=True, what=args[0])
+  if host.quiet and len(raw) > 65536:
+    raise ValueError("oversized tool response")
+  return {} if host.show else json.loads(raw)
+
+
 def observe(host: Host, args: argparse.Namespace) -> None:
   watching = args.command == "watch"
   action = "watch" if watching else "check" if args.dry_run else "apply"
@@ -516,11 +529,9 @@ def observe(host: Host, args: argparse.Namespace) -> None:
     if follow and args.timeout and elapsed >= args.timeout:
       raise SystemExit("gpuq: watch timed out")
     try:
-      command = f"cd {host.q} && python3 -I - {action} {shlex.quote(name)}"
-      raw = host.run(command, (HERE / "snapshot.py").read_bytes(), capture=True, what=args.command)
+      info = probe(host, "snapshot.py", action, name)
       if host.show:
         return
-      info = json.loads(raw)
     except TransportError:
       if not follow:
         raise
@@ -547,6 +558,12 @@ def main(argv: list[str] | None = None) -> None:
   common.add_argument("--print", dest="show", action="store_true", help="print the host commands instead of running them")
   parser = argparse.ArgumentParser(prog="gpuq", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
   commands = parser.add_subparsers(dest="command", required=True)
+  mcp = commands.add_parser("mcp", help="serve one queue over stdio (optional MCP extra, read-only by default)")
+  mcp.add_argument("--host", required=True, help="fixed SSH alias or host .json")
+  mcp.add_argument("--allow-plan", metavar="COMMIT:PATH", help="allow submission of one batch plan at a full Git commit in this repository")
+  mcp.add_argument(
+    "--allow-control", action="append", default=[], metavar="JOB", help="allow cancel and recovery for this exact name (repeatable)"
+  )
   watch = commands.add_parser("watch", parents=[common], help="one compact queue and GPU snapshot, optionally follow with reconnect")
   watch.add_argument("name", nargs="?", help="exact name, default running or first pending")
   watch.add_argument("--json", action="store_true")
@@ -623,6 +640,14 @@ def main(argv: list[str] | None = None) -> None:
   if given[0] == "submit":
     given = ["run", *given[1:]]
   args = parser.parse_args(job_args(given, list(helps), [common, flags]))
+  if args.command == "mcp":
+    try:
+      from tiny_gpuq.mcp_server import serve
+    except ModuleNotFoundError as error:
+      if error.name != "mcp":
+        raise
+      raise SystemExit("gpuq: install the MCP extra from your checkout with python -m pip install '.[mcp]'") from None
+    return serve(Host(args.host, False), args.allow_plan, args.allow_control, flags.parse_args([]))
   host = Host(args.host or default_host(), args.show)
   if args.command in ("watch", "recover"):
     observe(host, args)
