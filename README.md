@@ -4,7 +4,7 @@ Queue Python jobs on a workstation over SSH. Submit a committed revision, discon
 
 ## Quickstart
 
-Train a tiny neural network on noisy digits. **Pure Python 3.12+, no package install, no downloads, no GPU required.**
+Train a tiny neural network on noisy digits. **Python 3.12+, no third-party Python packages, dataset downloads or GPU required.**
 
 ```sh
 git clone https://github.com/tinyAI-Labs/tiny-gpuq.git
@@ -12,7 +12,9 @@ cd tiny-gpuq
 python3 examples/quickstart.py --local
 ```
 
-Prefer a remote machine? Replace `workstation` with your SSH alias or `user@host`.
+Local runs need Bash, tar, Git and GNU `timeout`. [Missing a command?](docs/hosts.md#if-something-goes-wrong)
+
+Have a remote machine? Use its SSH nickname or `user@host`. [New to SSH? Connect your first workstation](docs/hosts.md).
 
 ```sh
 python3 examples/quickstart.py --host workstation
@@ -24,6 +26,8 @@ Try three learning rates with `--sweep`. [SSH setup and example details](example
 
 ## Install from a checkout
 
+For your own jobs, install the CLI once on your laptop. Run the commands below from the `tiny-gpuq` directory you cloned above.
+
 Use Python 3.12+ on both machines. The client needs Git, SSH and tar. The host needs Bash, tar, Python with venv support, and standard Unix utilities including GNU `timeout`. GPU monitoring uses `nvidia-smi` when available.
 
 ```sh
@@ -33,26 +37,33 @@ export PATH="$HOME/.venvs/tiny-gpuq/bin:$PATH"
 gpuq --help
 ```
 
-The distribution is `tiny-gpuq`. Run it as `gpuq` or `python -m tiny_gpuq`. If another program already provides `gpuq`, use the module command in this environment.
+The distribution is `tiny-gpuq`. Run it as `gpuq` or `python -m tiny_gpuq`. If another program already provides `gpuq`, use `~/.venvs/tiny-gpuq/bin/python -m tiny_gpuq`.
 
-## Submit a job
+## Add a host
 
-Choose a trusted SSH alias that accepts noninteractive connections. Setup creates the queue under `~/.local/share/tiny-gpuq` on that host, prepares a virtual environment and starts the runner.
+A host is the computer that runs your jobs. If `ssh workstation` already works without prompting, use that same name below. Otherwise, [set up SSH first](docs/hosts.md).
+
+The quickstart stops its own runner. For a reusable queue, run these commands on your laptop.
 
 ```sh
 export GPUQ_HOST=workstation
 gpuq setup
+gpuq status
 ```
 
-Switch to a Git repository containing at least one commit. The first example needs no training dependencies or GPU.
+Look for `runner` followed by a process ID. Setup creates the queue and a Python environment under `~/.local/share/tiny-gpuq` on the host. The export lasts for this terminal session. [Save a default or add a second host](docs/hosts.md#5-save-a-default-or-add-another-host).
+
+## Submit a job
+
+Try this in the clean `tiny-gpuq` checkout. It prints the remote computer's name.
 
 ```sh
-gpuq run --name 01_check --follow -c 'print("hello from the queue")'
+gpuq run --mem 0 --follow -c 'import socket; print("Hello from", socket.gethostname())'
 ```
 
 The runner checks for new work every 60 seconds by default. To change it, set `poll_s` (1–3600 seconds) in the host JSON before starting the runner. Give each submission a unique name, or omit `--name` to generate one.
 
-For a project with a committed requirements file and training script, install dependencies on the host, then submit the job. Here `train.py` accepts an output directory via `--out`.
+Next, switch to your own project's Git directory. Submitting a job copies the committed files to the host. Check that they are safe to share. If your project has a committed requirements file and training script, install dependencies on the host, then submit the job. Here `train.py` accepts an output directory via `--out`.
 
 ```sh
 gpuq pip --follow install -r requirements.txt
@@ -89,7 +100,9 @@ A false gate skips that job and its downstream jobs. A failed job halts the queu
 
 ## Host settings and trust
 
-Use `--host` on a subcommand to override `GPUQ_HOST`. A host can be an SSH alias, an alias configured under `~/.config/tiny-gpuq/hosts/ALIAS.json`, or a path to a JSON file. If no host is specified, the CLI selects the sole configured host, if there is one.
+Use `gpuq status --host workstation` to override `GPUQ_HOST` for one command. With neither set, gpuq uses the only saved host if there is exactly one.
+
+Optional settings live on your laptop, for example in `~/.config/tiny-gpuq/hosts/workstation.json`. The `root` path and memory floor apply on the host. See [host setup and troubleshooting](docs/hosts.md).
 
 ```json
 {"ssh": "workstation", "root": "~/.local/share/tiny-gpuq", "floor_gib": 4}

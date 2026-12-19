@@ -1,5 +1,7 @@
 # Operating a queue
 
+[Connect a workstation](hosts.md) · [Save or switch hosts](hosts.md#5-save-a-default-or-add-another-host) · [Troubleshooting](hosts.md#if-something-goes-wrong)
+
 ## Find a job
 
 Use the same host you selected for setup. `gpuq watch --json` gives a snapshot for automation. Include a name to check a particular job, even after it finishes.

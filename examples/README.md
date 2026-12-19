@@ -4,16 +4,13 @@ From a clean Git checkout, run `python3 examples/quickstart.py --local`. The cli
 
 ## Use an SSH workstation
 
-1. Set up key-based SSH access to a trusted machine. Use an existing SSH alias or replace `workstation` below with `user@hostname`. Check the host fingerprint on first login.
-2. Run these commands from the checkout on your laptop.
+[First time connecting? Follow the SSH setup guide](../docs/hosts.md). If SSH already works without prompts, run this from your laptop. Replace `workstation` with your SSH nickname or `user@hostname`.
 
 ```sh
-ssh workstation true
-ssh -o BatchMode=yes workstation 'python3 --version && command -v timeout'
 python3 examples/quickstart.py --host workstation
 ```
 
-The script calls `gpuq setup` to create the environment and start the runner. Each run gets a new directory under `~/.local/share/tiny-gpuq-examples/` on the remote host. The script prints that path and saves the host settings and results under `back/digits-*/` locally. No SSH settings are changed.
+The script calls `gpuq setup` to create the environment and start the runner. Each run gets a new directory under `~/.local/share/tiny-gpuq-examples/` on the remote host. The script prints that path and saves the host settings and results under `back/digits-*/` locally. No SSH settings are changed. To keep a runner available for your own projects, [set up a regular queue](../docs/hosts.md#4-start-your-regular-queue).
 
 ## Try a sweep
 
