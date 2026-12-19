@@ -2,6 +2,12 @@
 
 Queue Python jobs on a workstation over SSH. Submit a committed revision, disconnect your laptop, then check progress and fetch the results when you reconnect.
 
+[Try it locally](#quickstart) · [Connect a workstation](docs/hosts.md) · [Copy the demo commands](examples/README.md#inside-the-recording)
+
+![Terminal recording of gpuq queuing three training jobs over SSH, comparing validation accuracy and fetching the results. The best run scored 94.3% on synthetic digits.](docs/assets/sweep.gif)
+
+*Real SSH session with waits shortened. [Replay at original speed](examples/README.md#inside-the-recording).*
+
 ## Quickstart
 
 Train a tiny neural network on noisy digits. **Python 3.12+, no third-party Python packages, dataset downloads or GPU required.**
