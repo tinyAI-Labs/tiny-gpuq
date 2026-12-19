@@ -42,16 +42,28 @@ def parse(plan: Any, make: Callable[[argparse.Namespace], Job], flags: argparse.
 
 
 def submit(host: Any, flags: argparse.Namespace) -> None:
-  from tiny_gpuq.__main__ import UP, build_job, code, host_home, host_problems, queue
-
   if flags.upload or flags.follow or flags.name:
     raise SystemExit("gpuq: batch uses names in the plan and watch for monitoring, without uploads")
   try:
     plan = json.loads(sys.stdin.read() if str(flags.plan) == "-" else flags.plan.read_text())
-    home = host_home(host)
-    jobs = parse(plan, lambda a: build_job(host, "run", a, home=home), flags)
   except (OSError, ValueError) as error:
     raise SystemExit(f"gpuq: {error}") from None
+  publish(host, prepare(host, flags, plan), dry_run=flags.dry_run)
+
+
+def prepare(host: Any, flags: argparse.Namespace, plan: Any) -> list[Job]:
+  from tiny_gpuq.__main__ import build_job, host_home
+
+  try:
+    home = host_home(host)
+    return parse(plan, lambda a: build_job(host, "run", a, home=home), flags)
+  except (OSError, ValueError) as error:
+    raise SystemExit(f"gpuq: {error}") from None
+
+
+def publish(host: Any, jobs: list[Job], *, dry_run: bool = False) -> None:
+  from tiny_gpuq.__main__ import UP, code, host_problems, queue
+
   outputs: set[str] = set()
   for job in jobs:
     if job.commit != jobs[0].commit:
@@ -60,7 +72,7 @@ def submit(host: Any, flags: argparse.Namespace) -> None:
     if issues := host_problems(host, known, False):
       raise SystemExit(f"gpuq: {job.name}: {', '.join(issues)}")
     outputs.update(p.rel for p in job.outputs)
-  if flags.dry_run:
+  if dry_run:
     print(json.dumps([{"name": j.name, "commit": j.commit, "after": j.after, "when": j.gate} for j in jobs]))
     return
   # A pre-contract runner would ignore an unknown gate. Never publish to it.

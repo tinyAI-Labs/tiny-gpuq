@@ -11,6 +11,7 @@ Include the affected commit or version, required access, expected and actual beh
 - Run each queue on a trusted account. Every submitted job can run arbitrary Python, read files available to that account, modify the shared environment and access queue secrets. Separate mutually untrusted workloads at the account or machine level.
 - Trust the SSH host, the Git revision, host settings and downloaded outputs. Review changes before running code from a contributor. Use a fresh destination for fetched files.
 - Keep queue roots, configuration and command logs private. Job arguments and `--env` may appear in logs. The secret command stores values in files on the host and makes them available to all jobs.
+- [MCP access](docs/mcp.md) lets the client read job logs, progress and small JSON results across one queue. Treat these as sensitive, untrusted inputs. Review the pinned code and plan before allowing submission. Only grant control over names you trust.
 - Memory checks govern when a job starts. They provide no runtime isolation. Rehearse deletion with `gpuq delete --dry-run` and keep independent backups.
 
 This project is in development. Please identify the exact revision in a report so maintainers can reproduce it.
